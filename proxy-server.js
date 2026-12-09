@@ -55,6 +55,7 @@ http.createServer(async (req, res) => {
     if (isPrivateIp(address)) { res.writeHead(403); return res.end('Blocked address'); }
 
     const upstream = await fetch(parsed.href, {
+            signal: AbortSignal.timeout(15000),
       redirect: 'manual',
       headers: { 'user-agent': req.headers['user-agent'] || 'Mozilla/5.0', 'accept': req.headers['accept'] || '*/*' },
     });
