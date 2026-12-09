@@ -5,6 +5,34 @@ const dns = require('dns').promises;
 const net = require('net');
 
 const PORT = process.env.PORT || 3000;
+// Runs inside the proxied page: sends clicks, forms and popups back through the proxy
+function clientScript() {
+  var B = window.__PB__;
+  function px(u) {
+    try {
+      if (!u || /^(data:|javascript:|mailto:|tel:|#|blob:)/i.test(u) || u.indexOf('/proxy?url=') === 0) return u;
+      return '/proxy?url=' + encodeURIComponent(new URL(u, B).href);
+    } catch (e) { return u; }
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    var h = a.getAttribute('href'), p = px(h);
+    if (p !== h) { e.preventDefault(); location.href = p; }
+  }, true);
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if ((f.method || 'get').toLowerCase() !== 'get') return;
+    e.preventDefault();
+    var act = f.getAttribute('action') || '';
+    if (act.indexOf('/proxy?url=') === 0) act = decodeURIComponent(act.slice(11));
+    var url = new URL(act || B, B);
+    new FormData(f).forEach(function (v, k) { url.searchParams.set(k, v); });
+    location.href = px(url.href);
+  }, true);
+  var _open = window.open;
+  window.open = function (u) { return _open.call(window, px(u)); };
+}
 
 const HOME = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
