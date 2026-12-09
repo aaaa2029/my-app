@@ -98,13 +98,25 @@ http.createServer(async (req, res) => {
     const body = Buffer.from(await upstream.arrayBuffer());
     const headers = { 'content-type': type };
 
-    if (type.includes('text/html')) {
-      const html = body.toString('utf8').replace(
-        /\b(href|src|action)=(["'])(.*?)\2/gi,
-        (_, attr, q, val) => `${attr}=${q}${prox(val, parsed.href)}${q}`
-      );
+     if (type.includes('text/html')) {
+      const inject = '<script>window.__PB__=' + JSON.stringify(parsed.href).replace(/</g, '\\u003c') +
+                     ';(' + clientScript.toString() + ')();</script>';
+      let html = body.toString('utf8')
+        .replace(/<base[^>]*>/gi, '')
+        .replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '')
+        .replace(/\b(href|src|action)=(["'])(.*?)\2/gi,
+          (_, attr, q, val) => `${attr}=${q}${prox(val.replace(/&amp;/g, '&'), parsed.href)}${q}`);
+      html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
       res.writeHead(upstream.status, headers);
       return res.end(html);
+    }
+
+    if (type.includes('text/css')) {
+      const css = body.toString('utf8').replace(/url\((['"]?)(.*?)\1\)/gi,
+        (m, q, val) => `url(${q}${prox(val, parsed.href)}${q})`);
+      res.writeHead(upstream.status, headers);
+      return res.end(css);
+    }
     }
 
     res.writeHead(upstream.status, headers);
